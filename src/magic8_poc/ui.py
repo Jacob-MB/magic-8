@@ -108,6 +108,8 @@ class GameUI:
 
         self.frame: RenderedFrame | None = None
         self.answer_text = ""
+        self.coords_text = ""
+        self.previous_description = "The game is currently in navigation mode."
         self.message = ""
         self.message_is_error = False
         self.dragging = False
@@ -174,6 +176,8 @@ class GameUI:
             # around the cube for the numbers they need.
             if self.is_answering() and self.is_answer_key(event):
                 self.handle_answer_key(event)
+            elif (self.is_navigating()):
+                self.handle_coords(event)
             else:
                 self.handle_command_key(event)
 
@@ -193,10 +197,16 @@ class GameUI:
             self.move_cursor(CURSOR_KEYS[event.key])
         elif event.key in LAYER_KEYS:
             self.toggle_layer(LAYER_KEYS[event.key])
+        elif event.key == pygame.K_k:
+            self.show_ghost()
         elif event.key == pygame.K_q:
             self.move_layer(-1)
         elif event.key == pygame.K_e:
             self.move_layer(1)
+        elif event.key == pygame.K_l:
+            self.starting_pos()
+        elif event.key == pygame.K_j:
+            self.toggle_nav()
 
     def handle_answer_key(self, event) -> None:
         """Keys used while the player is typing the addition or subtraction."""
@@ -206,6 +216,19 @@ class GameUI:
             self.answer_text = self.answer_text[:-1]
         else:
             self.answer_text += event.unicode.upper()
+
+    def handle_coords (self, event) -> None:
+        if event.key == pygame.K_RETURN:
+            self.submit_coords()
+        elif event.key == pygame.K_BACKSPACE:
+            self.coords_text = self.coords_text[:-1]
+        elif event.key == pygame.K_j:
+            self.toggle_nav()
+        elif event.unicode not in ["0", "1", "2", "3", "4", "5", "6", "7"]:
+            pass
+        elif len(self.coords_text) < 4:
+            self.coords_text += event.unicode
+        
 
     def rotate_from_held_keys(self, keys) -> None:
         if keys[pygame.K_LEFT]:
@@ -224,12 +247,16 @@ class GameUI:
     def is_answering(self) -> bool:
         return self.round.phase in (Phase.ADDING, Phase.SUBTRACTING)
 
+    def is_navigating (self) -> bool:
+        return self.round.phase == Phase.NAVIGATING
+
     def start_next_task(self) -> None:
         if not self.round.start_task():
             return
         if self.start_time is None:
             self.start_time = time.perf_counter()
         self.answer_text = ""
+        self.coords_text = ""
         self.show_message("", is_error=False)
 
     def select(self, cell: Coord) -> None:
@@ -241,6 +268,19 @@ class GameUI:
                 self.show_message("Correct!", is_error=False)
             else:
                 self.show_message("All cells found! Now do the arithmetic.", is_error=False)
+
+    def submit_coords (self) -> None:
+        if len (self.coords_text) != 3:
+            return
+        x = int (self.coords_text[0])
+        y = int (self.coords_text[1])
+        z = int (self.coords_text[2])
+
+        dict_of_views = {0:x, 1:y, 2:z}
+
+        self.view.layer_index = dict_of_views[self.view.layer_axis]
+
+        self.view.cursor = (x,y,z)
 
     def submit_answer(self) -> None:
         answer = parse_answer(self.answer_text, self.base)
@@ -298,6 +338,10 @@ class GameUI:
             self.view.layer_axis = axis
             self.view.layer_index = self.view.cursor[axis]
 
+    def show_ghost(self) -> None:
+        #show the whole cube
+        self.round._ghost = not self.round._ghost
+
     def move_layer(self, step: int) -> None:
         if self.view.layer_axis is None:
             return
@@ -310,6 +354,20 @@ class GameUI:
         cursor = list(self.view.cursor)
         cursor[self.view.layer_axis] = new_index
         self.view.cursor = tuple(cursor)
+
+    def starting_pos (self) -> None:
+        game_round = self.round
+        layer_axis = game_round.continuous_plane.off_plane_axis
+        self.view = View(layer_axis=layer_axis,
+                        layer_index=game_round.starter[layer_axis],
+                        cursor=game_round.starter)
+
+        # Keep the cursor in the shown layer.
+        self.view.cursor = game_round.starter
+
+    def toggle_nav (self) -> None:
+        game_round = self.round
+        game_round.navigation()
 
     @staticmethod
     def nearest_outside_cell(cell: Coord) -> Coord:
@@ -403,6 +461,8 @@ class GameUI:
         self.draw_timer()
         if self.is_answering():
             self.draw_answer_box()
+        elif self.is_navigating():
+            self.draw_coordinates()
         self.draw_controls()
 
     def draw_task_panel(self) -> None:
@@ -420,11 +480,27 @@ class GameUI:
                            f"{self.show(game_round.value_at(game_round.starter))}", (x, y))
             y += 27
             self.draw_text("Press ENTER to start task 1.", (x, y))
+            self.previous_description = "Press ENTER to start task 1."
+        elif phase is Phase.NAVIGATING:
+            self.draw_text(f"Task {game_round.task_number} of {tasks_per_round}",
+                            (x, y), HEADING_COLOUR, self.heading_font)
+            y += 36
+            self.draw_text(self.previous_description, (x, y))
+            y += 27
+            self.draw_text(f"Starter {game_round.starter} = "
+                            f"{self.show(game_round.value_at(game_round.starter))}", (x, y))
+            y += 27
+            
+            found = len(game_round.correct_cells)
+            needed = len(game_round.target_cells)
+            self.draw_text(f"Cells found: {found} / {needed}", (x, y))
+            y += 27
         else:
             self.draw_text(f"Task {game_round.task_number} of {tasks_per_round}",
                            (x, y), HEADING_COLOUR, self.heading_font)
             y += 36
             self.draw_text(TASK_DESCRIPTIONS[game_round.current_task_type], (x, y))
+            self.previous_description = TASK_DESCRIPTIONS[game_round.current_task_type]
             y += 27
             self.draw_text(f"Starter {game_round.starter} = "
                            f"{self.show(game_round.value_at(game_round.starter))}", (x, y))
@@ -500,12 +576,41 @@ class GameUI:
         self.draw_text(self.answer_prompt(), (box_x + 15, box_y + 15))
         self.draw_text(self.answer_text + "_", (box_x + 15, box_y + 50), HEADING_COLOUR, self.answer_font)
 
+    def draw_coordinates(self) -> None:
+            """Top right: one box with the prompt and the player's typed answer."""
+            box_width = 200
+            box_height = 100
+            box_x = WINDOW_WIDTH - box_width - 20
+            box_y = 60 + 100
+    
+            box = pygame.Rect(box_x, box_y, box_width, box_height)
+            pygame.draw.rect(self.screen, ANSWER_BOX_FILL, box, border_radius=8)
+            pygame.draw.rect(self.screen, TEXT_COLOUR, box, 2, border_radius=8)
+    
+            self.draw_text("Cursor to:", (box_x + 15, box_y + 15))
+            if (len(self.coords_text) == 0):
+                self.draw_text("_,  _, _", (box_x + 15, box_y + 50), HEADING_COLOUR, self.answer_font)
+            elif (len(self.coords_text) == 1):
+                self.draw_text(self.coords_text[0] + ", _, _", (box_x + 15, box_y + 50), HEADING_COLOUR, self.answer_font)
+            elif (len(self.coords_text) == 2):
+                self.draw_text(self.coords_text[0] + ", "+self.coords_text[1] + ", _", (box_x + 15, box_y + 50), HEADING_COLOUR, self.answer_font)
+            elif (len(self.coords_text) == 3):
+                self.draw_text(self.coords_text[0] + ", "+self.coords_text[1] + ", "+self.coords_text[2], (box_x + 15, box_y + 50), HEADING_COLOUR, self.answer_font)
+            else:
+                self.draw_text ("3 digits limit!", (box_x + 15, box_y + 50), HEADING_COLOUR, self.answer_font)
+
+
+            
+
     def draw_controls(self) -> None:
         """Bottom right: a short reminder of the controls."""
         lines = [
             "Drag / arrows: rotate",
             "WASD: move cursor   SPACE: select",
             "X Y Z: layer   Q / E: change layer",
+            "J: toggle navigation mode",
+            "K: show additional layers",
+            "L: return to starter",
             "ENTER: start task / submit",
         ]
         y = WINDOW_HEIGHT - 25 * len(lines) - 10
