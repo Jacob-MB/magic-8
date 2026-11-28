@@ -28,8 +28,9 @@ STARTER_FILL = (235, 190, 60)
 CORRECT_FILL = (80, 180, 100)
 ADDITION_FILL = (70, 140, 200)
 INCORRECT_FILL = (200, 80, 80)
-GHOST_FILL  =(128, 128, 128)
+GHOST_FILL  = (128, 128, 128)
 FACE_EDGE_COLOUR = (25, 25, 25)
+GHOST_FACE_EDGE_COLOUR = (170, 170, 170)
 CURSOR_COLOUR = (255, 230, 0)
 NUMBER_TEXT_COLOUR = (240, 240, 240)
 NUMBER_OUTLINE_COLOUR = (20, 20, 20)
@@ -311,7 +312,7 @@ class Renderer:
             ghost_faces.sort(key=lambda face: face.depth, reverse=True)
             for face in ghost_faces:
                 pygame.draw.polygon(self.ghost_surface, face.fill, face.polygon)
-                pygame.draw.polygon(self.ghost_surface, FACE_EDGE_COLOUR, face.polygon, 1)
+                pygame.draw.polygon(self.ghost_surface, GHOST_FACE_EDGE_COLOUR, face.polygon, 1)
 
         self.surface.blit(self.ghost_surface, (0,0))
         for face in faces:
