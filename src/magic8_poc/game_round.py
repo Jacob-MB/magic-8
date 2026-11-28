@@ -35,6 +35,7 @@ class Phase(Enum):
     SUBTRACTING = 4     # Player is subtracting from the magic constant
     TASK_COMPLETE = 5   # Task finished, waiting for START on the next task
     ROUND_COMPLETE = 6  # All of the round's tasks finished
+    NAVIGATING = -5      # Toggle for navigation
 
 
 class SelectResult(Enum):
@@ -79,6 +80,8 @@ class Round:
         self._verify = verify
 
         self._phase = Phase.READY
+        self._previous_phase = Phase.READY
+
         self._task_index = -1  # No task has started yet
 
         # Cells for the current task.
@@ -185,6 +188,18 @@ class Round:
         else:
             self._phase = Phase.TASK_COMPLETE
         return True
+
+    def navigation (self) -> bool:
+        if self._phase in [Phase.READY, Phase.SELECTING, Phase.TASK_COMPLETE, Phase.ROUND_COMPLETE]:
+            self._previous_phase = self._phase
+            self._phase = Phase.NAVIGATING
+            return True
+        elif self._phase == Phase.NAVIGATING:
+            self._phase = self._previous_phase
+            return False
+        else:
+            return False
+        
 
     # ------------------------------------------------------------------
     # Read-only state (used by the renderer and UI)
