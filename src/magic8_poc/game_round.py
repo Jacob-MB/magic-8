@@ -31,7 +31,7 @@ class Phase(Enum):
 
     READY = 1           # Round created, waiting for the first START
     SELECTING = 2       # Player is finding the task's target cells
-    ADDING = 3          # Player is adding the numbers in the column
+    ADDING = 3          # Player is adding the starter and the extra numbers
     SUBTRACTING = 4     # Player is subtracting from the magic constant
     TASK_COMPLETE = 5   # Task finished, waiting for START on the next task
     ROUND_COMPLETE = 6  # All of the round's tasks finished
@@ -67,7 +67,8 @@ class Round:
 
         Raises:
             ValueError: If the tasks do not follow the ruleset (wrong number
-                of tasks, or an extra count outside the allowed range).
+                of tasks, or an extra count outside the allowed range), or
+                the starter is not a cell in the cube.
         """
         self._ruleset = ruleset
         self._check_tasks(tasks)
@@ -147,7 +148,7 @@ class Round:
         return SelectResult.CORRECT
 
     def submit_addition(self, answer: int) -> bool:
-        """Check the player's sum of the addition column.
+        """Check the player's sum of the starter and the extra numbers.
 
         Returns True and moves on to subtraction if the answer is correct.
         A wrong answer (or a call outside the ADDING phase) returns False.

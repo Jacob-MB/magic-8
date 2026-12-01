@@ -86,9 +86,16 @@ class View:
     its right side towards the viewer, so the front, top and right faces
     are seen.
 
+    The cube is tipped by angle_x first, then turned by angle_y (see
+    Renderer._rotate). So angle_y always turns the cube about the screen's
+    vertical axis. angle_x tips it about the cube's own x axis, which
+    matches the screen's horizontal axis only when angle_y is near 0. With
+    the cube turned side-on (angle_y near 90 degrees), changing angle_x
+    spins the picture in the plane of the screen instead.
+
     Attributes:
-        angle_x: Rotation about the screen's horizontal axis, in radians.
-        angle_y: Rotation about the screen's vertical axis, in radians.
+        angle_x: Tip about the cube's x axis, in radians.
+        angle_y: Turn about the screen's vertical axis, in radians.
         layer_axis: The axis of the isolated layer (0 = x, 1 = y, 2 = z),
             or None to show the whole cube.
         layer_index: Which layer along layer_axis is shown.
@@ -375,8 +382,11 @@ class Renderer:
 
         # Painter's algorithm: draw the furthest faces first, so each nearer
         # face is painted over whatever is behind it, like layers of paint.
-        # Sorting by average depth works here because the faces are all
-        # the same small size and never cut through each other.
+        # The faces left at this point are the outside of a box (the whole
+        # cube or one layer) that point towards the viewer, and those hardly
+        # ever overlap on screen. So sorting by each face's average depth is
+        # enough here; a scene where shapes overlap a lot would need a more
+        # careful method.
         faces.sort(key=lambda face: face.depth, reverse=True)
         for face in faces:
             pygame.draw.polygon(self.surface, face.fill, face.polygon)

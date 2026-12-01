@@ -188,9 +188,11 @@ class GameUI:
 
         elif event.type == pygame.MOUSEMOTION and self.dragging:
             # Turn the cube by how far the mouse moved since the last
-            # event. Dragging sideways spins the cube about the screen's
-            # vertical axis (angle_y); dragging up or down tips it about
-            # the screen's horizontal axis (angle_x).
+            # event. Dragging sideways turns the cube about the screen's
+            # vertical axis (angle_y). Dragging up or down tips it about the
+            # cube's own x axis (angle_x): towards or away from the viewer
+            # when the cube faces front, but a spin in the plane of the
+            # screen when it is turned side-on (see View).
             change_x = event.pos[0] - self.last_mouse_position[0]
             change_y = event.pos[1] - self.last_mouse_position[1]
             self.view.angle_y += change_x * MOUSE_SENSITIVITY
