@@ -37,7 +37,10 @@ WINDOW_HEIGHT = 750
 FRAMES_PER_SECOND = 60
 
 ROTATION_SPEED = 0.04       # Radians per frame while an arrow key is held
-MOUSE_SENSITIVITY = 0.01    # Radians per pixel of mouse drag
+                            # (60 frames a second is about 2.4 radians,
+                            # or 140 degrees, per second)
+MOUSE_SENSITIVITY = 0.01    # Radians per pixel of mouse drag (about 630
+                            # pixels for one full turn)
 
 # Display colours, named by what they show so the colours can change freely.
 TEXT_COLOUR = (240, 240, 240)
@@ -72,7 +75,10 @@ TASK_DESCRIPTIONS = {
     TaskType.TRIAGONAL_YZ_SAME_X_DIFF: "Find the triagonal: y and z increase as x decreases",
 }
 
-# Screen direction of each cursor key (screen y points down).
+# Screen direction of each cursor key, as (x, y) steps of length 1. Screen
+# y points down, so W (up the screen) is (0, -1). These are directions on
+# the screen, not in the cube: move_cursor works out which cell lies that
+# way however the cube is turned.
 CURSOR_KEYS = {
     pygame.K_w: (0, -1),
     pygame.K_s: (0, 1),
@@ -88,6 +94,11 @@ class GameUI:
     """Runs one round in a window."""
 
     def __init__(self, game_round: Round) -> None:
+        """Open the game window for a round.
+
+        Call after pygame.init(). The view starts on the continuous plane's
+        layer through the starter, with the cursor on the starter.
+        """
         self.round = game_round
         self.base = game_round.ruleset.number_base
 
@@ -125,6 +136,15 @@ class GameUI:
 
         The loop is async and yields every frame so the same code runs in
         the browser (pygbag) as well as on the desktop.
+
+        Each frame:
+            1. Wait so the game runs at FRAMES_PER_SECOND at most.
+            2. Handle every input event since the last frame (clicks,
+               key presses, drags), then rotate for any held arrow keys.
+            3. Draw the cube for the current round and view, then the text
+               panels on top. The frame is kept so the next frame's input
+               can map mouse positions to cells.
+            4. Show the finished picture, then let the browser run.
         """
         while self.running:
             self.clock.tick(FRAMES_PER_SECOND)
@@ -145,14 +165,19 @@ class GameUI:
     # ------------------------------------------------------------------
 
     def handle_event(self, event) -> None:
+        """Act on one pygame event: closing the window, a mouse button or
+        drag, or a key press."""
         if event.type == pygame.QUIT:
             self.running = False
 
         elif event.type == pygame.MOUSEBUTTONDOWN:
+            # pygame numbers the mouse buttons: 1 is left, 3 is right.
             if event.button == 1:
                 self.dragging = True
                 self.last_mouse_position = event.pos
             elif event.button == 3 and self.frame is not None:
+                # Use the last drawn frame, since that is what the player
+                # clicked on.
                 cell = self.frame.cell_at(event.pos)
                 if cell is not None:
                     self.view.cursor = cell
@@ -162,6 +187,10 @@ class GameUI:
             self.dragging = False
 
         elif event.type == pygame.MOUSEMOTION and self.dragging:
+            # Turn the cube by how far the mouse moved since the last
+            # event. Dragging sideways spins the cube about the screen's
+            # vertical axis (angle_y); dragging up or down tips it about
+            # the screen's horizontal axis (angle_x).
             change_x = event.pos[0] - self.last_mouse_position[0]
             change_y = event.pos[1] - self.last_mouse_position[1]
             self.view.angle_y += change_x * MOUSE_SENSITIVITY
@@ -181,6 +210,10 @@ class GameUI:
         """Return True for Enter, Backspace, or a digit of the round's base."""
         if event.key == pygame.K_RETURN or event.key == pygame.K_BACKSPACE:
             return True
+        # event.unicode is the character typed, or empty for keys such as
+        # the arrows. The base's digits are the first `base` characters of
+        # DIGITS: "01234567" in octal, so 8 and 9 are not answer keys there.
+        # Upper case lets "a" and "A" both type the hexadecimal digit A.
         return bool(event.unicode) and event.unicode.upper() in DIGITS[:self.base]
 
     def handle_command_key(self, event) -> None:
@@ -208,6 +241,11 @@ class GameUI:
             self.answer_text += event.unicode.upper()
 
     def rotate_from_held_keys(self, keys) -> None:
+        """Rotate the view while arrow keys are held.
+
+        Args:
+            keys: The key states from pygame.key.get_pressed().
+        """
         if keys[pygame.K_LEFT]:
             self.view.angle_y -= ROTATION_SPEED
         if keys[pygame.K_RIGHT]:
@@ -222,9 +260,16 @@ class GameUI:
     # ------------------------------------------------------------------
 
     def is_answering(self) -> bool:
+        """Return True while the player is typing an addition or
+        subtraction answer."""
         return self.round.phase in (Phase.ADDING, Phase.SUBTRACTING)
 
     def start_next_task(self) -> None:
+        """Start the round's next task, if one can start now.
+
+        The timer starts with the first task. Starting a task clears the
+        answer box and any message.
+        """
         if not self.round.start_task():
             return
         if self.start_time is None:
@@ -233,6 +278,7 @@ class GameUI:
         self.show_message("", is_error=False)
 
     def select(self, cell: Coord) -> None:
+        """Select a cell in the round and tell the player how it went."""
         result = self.round.select_cell(cell)
         if result is SelectResult.INCORRECT:
             self.show_message("That cell is not on the line.", is_error=True)
@@ -243,6 +289,11 @@ class GameUI:
                 self.show_message("All cells found! Now do the arithmetic.", is_error=False)
 
     def submit_answer(self) -> None:
+        """Read the typed answer in the round's base and submit it as the
+        addition or subtraction, whichever the round is waiting for.
+
+        The timer stops when the last task's subtraction is correct.
+        """
         answer = parse_answer(self.answer_text, self.base)
         if answer is None:
             self.show_message(f"Type a number in {self.base_name()} first.", is_error=True)
@@ -265,6 +316,8 @@ class GameUI:
             self.show_message("Not quite. Check your subtraction.", is_error=True)
 
     def show_message(self, text: str, is_error: bool) -> None:
+        """Set the feedback line under the task panel (empty text hides it).
+        Errors are drawn in the error colour."""
         self.message = text
         self.message_is_error = is_error
 
@@ -273,7 +326,13 @@ class GameUI:
     # ------------------------------------------------------------------
 
     def is_selectable(self, cell: Coord) -> bool:
-        """Cells the cursor may move to: those the player can see."""
+        """Cells the cursor may move to: those the player can see.
+
+        That is, a cell inside the cube that is either in the isolated
+        layer, or on the cube's outside when the whole cube is shown. The
+        cursor's neighbours can be outside the cube, so the bounds are
+        checked first.
+        """
         for coordinate in cell:
             if coordinate < 0 or coordinate >= CUBE_SIZE:
                 return False
@@ -281,13 +340,21 @@ class GameUI:
         if self.view.layer_axis is not None:
             return cell[self.view.layer_axis] == self.view.layer_index
 
-        # With the whole cube shown, only the outside cells can be seen.
+        # With the whole cube shown, only the outside cells can be seen. A
+        # cell is on the outside when any coordinate is on the first (0) or
+        # last (CUBE_SIZE - 1) layer.
         for coordinate in cell:
             if coordinate == 0 or coordinate == CUBE_SIZE - 1:
                 return True
         return False
 
     def toggle_layer(self, axis: int) -> None:
+        """Show only the cursor's layer across an axis, or the whole cube
+        again if that axis's layer is already shown.
+
+        Args:
+            axis: 0 = x, 1 = y, 2 = z.
+        """
         if self.view.layer_axis == axis:
             # Show the whole cube again. If the cursor is now hidden inside
             # the cube, move it out to the nearest side.
@@ -299,6 +366,9 @@ class GameUI:
             self.view.layer_index = self.view.cursor[axis]
 
     def move_layer(self, step: int) -> None:
+        """Show the next (step 1) or previous (step -1) layer, taking the
+        cursor with it. Does nothing when the whole cube is shown or at the
+        cube's edge."""
         if self.view.layer_axis is None:
             return
         new_index = self.view.layer_index + step
@@ -313,7 +383,16 @@ class GameUI:
 
     @staticmethod
     def nearest_outside_cell(cell: Coord) -> Coord:
-        """Move the cell to the nearest side of the cube along one axis."""
+        """Move the cell to the nearest side of the cube along one axis.
+
+        Example: in an 8 x 8 x 8 cube, (3, 6, 4) is 1 step from the top
+        (y = 7) and at least 3 steps from every other side, so it moves to
+        (3, 7, 4).
+        """
+        # Find the axis on which the cell is closest to a side. On each
+        # axis, the cell is `coordinate` steps from the low side (0) and
+        # `CUBE_SIZE - 1 - coordinate` steps from the high side. If two
+        # axes tie, the first one (x before y before z) is used.
         best_axis = 0
         best_distance = CUBE_SIZE
         for axis in range(3):
@@ -322,6 +401,8 @@ class GameUI:
                 best_axis = axis
                 best_distance = distance
 
+        # Move along that axis to whichever side is nearer: the low side
+        # for coordinates in the lower half, else the high side.
         moved = list(cell)
         if cell[best_axis] < CUBE_SIZE / 2:
             moved[best_axis] = 0
@@ -331,18 +412,32 @@ class GameUI:
 
     def move_cursor(self, screen_direction: tuple[int, int]) -> None:
         """Move the cursor to the neighbouring cell that best matches the
-        key's direction on screen, since the cube may be rotated."""
+        key's direction on screen, since the cube may be rotated.
+
+        For example, pressing D (right) moves to whichever neighbour is
+        drawn most nearly to the right of the cursor. Depending on how the
+        cube is turned, that may be a step along x, y or z. If no visible
+        neighbour lies within 90 degrees of the key's direction, the cursor
+        stays where it is.
+
+        Args:
+            screen_direction: The key's (x, y) direction on screen, of
+                length 1 (see CURSOR_KEYS).
+        """
         if self.frame is None:
             return
         current = self.frame.screen_position(self.view.cursor)
         if current is None:
             return
 
+        # The six cells that share a face with the cursor's cell.
         x, y, z = self.view.cursor
         neighbours = [(x + 1, y, z), (x - 1, y, z),
                       (x, y + 1, z), (x, y - 1, z),
                       (x, y, z + 1), (x, y, z - 1)]
 
+        # Starting the best score at 0 means only moves less than 90 degrees
+        # from the key's direction can win.
         best_cell = None
         best_alignment = 0.0
         for neighbour in neighbours:
@@ -352,13 +447,23 @@ class GameUI:
             if position is None:
                 continue
 
+            # The on-screen move from the cursor to this neighbour, and its
+            # length in pixels.
             change_x = position[0] - current[0]
             change_y = position[1] - current[1]
             distance = math.hypot(change_x, change_y)
+
+            # A neighbour straight in front of or behind the cursor is drawn
+            # in almost the same spot, so it has no clear screen direction.
             if distance < 0.5:
                 continue
 
-            # How closely the move points along the key's direction (1 is exact).
+            # How closely the move points along the key's direction: the
+            # cosine of the angle between them. It is the dot product of the
+            # move and the key's direction, divided by the move's length
+            # (the key's direction already has length 1). It is 1 when the
+            # move points exactly the key's way, 0 at 90 degrees, and
+            # negative when it points the opposite way.
             alignment = (change_x * screen_direction[0] + change_y * screen_direction[1]) / distance
             if alignment > best_alignment:
                 best_alignment = alignment
@@ -372,6 +477,7 @@ class GameUI:
     # ------------------------------------------------------------------
 
     def base_name(self) -> str:
+        """The round's number base in words, e.g. "octal"."""
         return BASE_NAMES.get(self.base, f"base {self.base}")
 
     def show(self, number: int) -> str:
@@ -379,6 +485,12 @@ class GameUI:
         return to_display(number, self.base)
 
     def elapsed_seconds(self) -> int:
+        """Whole seconds since the first task started: 0 before it, and
+        frozen once the round is complete.
+
+        Uses time.perf_counter, which always counts forwards, so changing
+        the computer's clock cannot change the time shown.
+        """
         if self.start_time is None:
             return 0
         if self.finish_time is not None:
@@ -386,6 +498,8 @@ class GameUI:
         return int(time.perf_counter() - self.start_time)
 
     def draw_text(self, text: str, position, colour=TEXT_COLOUR, font=None) -> None:
+        """Draw text with its top left corner at position (the normal text
+        font if none is given)."""
         if font is None:
             font = self.text_font
         self.screen.blit(font.render(text, True, colour), position)
@@ -398,6 +512,8 @@ class GameUI:
         self.screen.blit(surface, (right_x - surface.get_width(), y))
 
     def draw_panels(self) -> None:
+        """Draw the text panels over the rendered cube. The answer box is
+        shown only while the player is answering."""
         self.draw_task_panel()
         self.draw_view_panel()
         self.draw_timer()
@@ -406,7 +522,12 @@ class GameUI:
         self.draw_controls()
 
     def draw_task_panel(self) -> None:
-        """Top left: the task, its progress, and what to do next."""
+        """Top left: the task, its progress, and what to do next.
+
+        Lines are drawn downwards from the top left corner. y moves down by
+        36 pixels after the heading and 27 after each normal line, which
+        leaves a small gap below each font's height.
+        """
         game_round = self.round
         tasks_per_round = game_round.ruleset.tasks_per_round
         phase = game_round.phase
@@ -467,6 +588,7 @@ class GameUI:
         self.draw_text(f"Cursor: {self.view.cursor}", (x, y + 50))
 
     def draw_timer(self) -> None:
+        """Top right: the round's time as minutes and seconds."""
         minutes, seconds = divmod(self.elapsed_seconds(), 60)
         self.draw_text_right(f"Time: {minutes:02d}:{seconds:02d}", WINDOW_WIDTH - 25, 20,
                              HEADING_COLOUR, self.heading_font)

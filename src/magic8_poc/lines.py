@@ -79,6 +79,12 @@ class TaskSolver:
     """Computes the target cells of each task type for one starter cell."""
 
     def __init__(self, starter: Coord):
+        """Create a solver for one starter cell.
+
+        Raises:
+            ValueError: If the starter is not 3 integers, each from 0 to
+                CUBE_SIZE - 1.
+        """
         if (len(starter) != 3
                 or not all(isinstance(c, int) and 0 <= c < CUBE_SIZE
                            for c in starter)):
@@ -203,6 +209,16 @@ class TaskSolver:
         return cells
 
     def _get_full_line(self, direction: Coord) -> list[Coord]:
+        """Return the other cells on the starter's full line (tasks 3 to 8).
+
+        Used for orthogonals, diagonals and triagonals. The line steps from
+        the starter in the given direction, wrapping around the cube, so a
+        split line is handled the same way as a continuous one.
+
+        Args:
+            direction: The step along each axis, each -1, 0 or 1 (see
+                _DIRECTIONS).
+        """
         x, y, z = self.starter
         dx, dy, dz = direction
 

@@ -189,6 +189,7 @@ class Round:
 
     @property
     def phase(self) -> Phase:
+        """Where the round is up to (see Phase)."""
         return self._phase
 
     @property
@@ -199,12 +200,15 @@ class Round:
 
     @property
     def current_task_type(self) -> TaskType | None:
+        """The current task's line type, or None before the first task
+        starts."""
         if self._task_index < 0:
             return None
         return self._tasks[self._task_index].task_type
 
     @property
     def starter(self) -> Coord:
+        """The starter cell, which every task's line passes through."""
         return self._solver.starter
 
     @property
