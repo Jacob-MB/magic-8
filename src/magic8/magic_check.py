@@ -11,10 +11,10 @@ tasks, so this check always agrees with what the player is asked to find.
 Cube itself already checks that each number appears exactly once.
 """
 
-from magic8_poc.cube import Cube
-from magic8_poc.lines import Coord, TaskSolver
-from magic8_poc.number_base import to_display
-from magic8_poc.ruleset import CUBE_SIZE, STANDARD_RULESET, Ruleset, TaskType
+from magic8.cube import Cube
+from magic8.lines import Coord, TaskSolver
+from magic8.number_base import to_display
+from magic8.ruleset import CUBE_SIZE, STANDARD_RULESET, Ruleset, TaskType
 
 
 def find_magic_errors(cube: Cube, ruleset: Ruleset = STANDARD_RULESET) -> list[str]:

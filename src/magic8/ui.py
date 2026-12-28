@@ -24,13 +24,13 @@ import time
 
 import pygame
 
-from magic8_poc.cube import Cube
-from magic8_poc.cube_values import CUBE_VALUES
-from magic8_poc.game_round import Phase, Round, SelectResult
-from magic8_poc.lines import Coord
-from magic8_poc.number_base import DIGITS, parse_answer, to_display
-from magic8_poc.renderer import RenderedFrame, Renderer, View
-from magic8_poc.ruleset import CUBE_SIZE, HALF_LINE_TYPES, TaskType
+from magic8.cube import Cube
+from magic8.cube_values import CUBE_VALUES
+from magic8.game_round import Phase, Round, SelectResult
+from magic8.lines import Coord
+from magic8.number_base import DIGITS, parse_answer, to_display
+from magic8.renderer import RenderedFrame, Renderer, View
+from magic8.ruleset import CUBE_SIZE, HALF_LINE_TYPES, TaskType
 
 WINDOW_WIDTH = 1000
 WINDOW_HEIGHT = 750
@@ -103,7 +103,7 @@ class GameUI:
         self.base = game_round.ruleset.number_base
 
         self.screen = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
-        pygame.display.set_caption("Magic-8 - Proof of Concept")
+        pygame.display.set_caption("Magic-8")
         self.clock = pygame.time.Clock()
         self.renderer = Renderer(WINDOW_WIDTH, WINDOW_HEIGHT)
         self.text_font = pygame.font.Font(None, 26)
@@ -639,7 +639,7 @@ class GameUI:
 
 
 async def main() -> None:
-    """Play the PoC's fixed round."""
+    """Play the fixed round."""
     pygame.init()
     game_round = Round(Cube(CUBE_VALUES))
     await GameUI(game_round).run()

@@ -4,7 +4,7 @@ Given a starter cell and a task type, compute the cells the player must
 select. All line arithmetic is modulo the cube size, so broken (split) lines
 wrap around the cube's boundaries.
 
-Coordinates match the POC renderer (at zero rotation):
+Coordinates match the renderer (at zero rotation):
     x increases left -> right
     y increases bottom -> top
     z increases front -> back
@@ -13,7 +13,7 @@ Therefore, (0, 0, 0) is the front, bottom, left of the cube.
 
 from enum import Enum
 
-from magic8_poc.ruleset import CUBE_SIZE, TaskType
+from magic8.ruleset import CUBE_SIZE, TaskType
 
 HALF = CUBE_SIZE // 2
 

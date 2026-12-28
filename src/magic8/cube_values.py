@@ -1,4 +1,4 @@
-"""The numbers of the order-8 most perfect magic cube used by the PoC.
+"""The numbers of the order-8 most perfect magic cube used by the game.
 
 CUBE_VALUES[x][y][z] is the number in cell (x, y, z), using the coordinate
 convention in lines.py. Every number from 1 to 512 appears exactly once, and:
@@ -7,8 +7,8 @@ convention in lines.py. Every number from 1 to 512 appears exactly once, and:
     - every full line adds up to 2052 (4004 in octal). This includes every
       orthogonal, diagonal and triagonal, whether continuous or split.
 
-The final game may load other cubes; the PoC always uses this one. Round
-checks each task's sums against the ruleset before the task starts.
+The game always uses this cube for now. Round checks each task's sums
+against the ruleset before the task starts.
 """
 
 CUBE_VALUES: list[list[list[int]]] = [
@@ -105,11 +105,11 @@ CUBE_VALUES: list[list[list[int]]] = [
 
 if __name__ == "__main__":
     # Check these numbers form a most perfect cube. Run from src with:
-    #     python -m magic8_poc.cube_values
+    #     python -m magic8.cube_values
     # This only runs when the file is run directly, so importing
     # CUBE_VALUES elsewhere in the game does not run the check.
-    from magic8_poc.cube import Cube
-    from magic8_poc.magic_check import find_magic_errors
+    from magic8.cube import Cube
+    from magic8.magic_check import find_magic_errors
 
     errors = find_magic_errors(Cube(CUBE_VALUES))
     if len(errors) == 0:

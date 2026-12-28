@@ -32,10 +32,10 @@ from dataclasses import dataclass, field
 
 import pygame
 
-from magic8_poc.game_round import Round
-from magic8_poc.lines import Coord
-from magic8_poc.number_base import to_display
-from magic8_poc.ruleset import CUBE_SIZE
+from magic8.game_round import Round
+from magic8.lines import Coord
+from magic8.number_base import to_display
+from magic8.ruleset import CUBE_SIZE
 
 # Display colours, named by what they show so the colours can change freely.
 BACKGROUND_COLOUR = (25, 25, 35)

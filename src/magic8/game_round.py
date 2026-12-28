@@ -19,11 +19,10 @@ A task goes through these phases:
 
 from enum import Enum
 
-from magic8_poc.cube import Cube
-from magic8_poc.fixed_round import (CONTINUOUS_PLANE, STARTER, TASKS,
-                                    TaskConfig)
-from magic8_poc.lines import Coord, Plane, TaskSolver
-from magic8_poc.ruleset import STANDARD_RULESET, Ruleset, TaskType
+from magic8.cube import Cube
+from magic8.fixed_round import CONTINUOUS_PLANE, STARTER, TASKS, TaskConfig
+from magic8.lines import Coord, Plane, TaskSolver
+from magic8.ruleset import STANDARD_RULESET, Ruleset, TaskType
 
 
 class Phase(Enum):
