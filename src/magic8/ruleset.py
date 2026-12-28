@@ -115,6 +115,14 @@ class Ruleset:
             that allows several kinds uses one line, which can be any of
             those kinds. Tasks in the same round never use the same line,
             even if they allow the same kinds.
+        diagonals_use_different_axes: Whether every diagonal in a round must
+            use a different pair of axes. There are three pairs, so a round
+            can then have at most three diagonals.
+        orthogonals_use_different_axes: Whether every orthogonal and
+            half-orthogonal in a round must be on a different axis. If not,
+            an orthogonal can include the cells of an earlier
+            half-orthogonal. A round can have at most three of these lines
+            when this is True.
         complement_sum: What a cell and its complement add up to.
         half_line_sum: What the cells of a half-line add up to.
         full_line_sum: What the cells of a full line add up to.
@@ -126,6 +134,8 @@ class Ruleset:
 
     number_base: int
     task_sequence: tuple[tuple[TaskKind, ...], ...]
+    diagonals_use_different_axes: bool
+    orthogonals_use_different_axes: bool
     complement_sum: int
     half_line_sum: int
     full_line_sum: int
@@ -195,6 +205,10 @@ STANDARD_RULESET = Ruleset(
         # Task 8
         (TaskKind.SPLIT_TRIAGONAL,),
     ),
+    # Makes task 6 use the plane axis that task 5 did not.
+    diagonals_use_different_axes=True,
+    # Has no effect here, since task 2 is in the plane and task 3 is not.
+    orthogonals_use_different_axes=True,
     complement_sum=0o1001,          # 513 in decimal
     half_line_sum=0o2002,           # 1026 in decimal
     full_line_sum=0o4004,           # 2052 in decimal

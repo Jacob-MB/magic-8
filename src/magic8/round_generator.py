@@ -155,45 +155,43 @@ def _choose_task_types(ruleset: Ruleset, plane: Plane, starter: Coord,
 
     chosen_types = []
     for allowed_kinds in ruleset.task_sequence:
-        # Two tasks in a round cannot use the same line, so leave out the
-        # line types that earlier tasks already use.
+        blocked_types = _find_blocked_types(ruleset, chosen_types)
+
         available_types = []
         for kind in allowed_kinds:
             for task_type in matching_types[kind]:
-                if task_type not in chosen_types:
+                if task_type not in blocked_types:
                     available_types.append(task_type)
 
         if not available_types:
             return None
-
-        preferred_types = _prefer_unused_axes(available_types, chosen_types)
-        chosen_types.append(rng.choice(preferred_types))
+        chosen_types.append(rng.choice(available_types))
     return chosen_types
 
 
-def _prefer_unused_axes(available_types: list[TaskType],
+def _find_blocked_types(ruleset: Ruleset,
                         chosen_types: list[TaskType]) -> list[TaskType]:
-    """Leave out diagonals on the same two axes as an earlier diagonal.
+    """Find the line types that later tasks in the round cannot use.
 
-    This is what makes task 6 of the standard ruleset use the plane axis
-    that task 5 did not. If it would leave nothing to choose from, all the
-    available types are returned instead.
+    A line can never be used twice. The ruleset can also block the other
+    lines that use the same axes as one already chosen.
     """
-    used_types = []
-    for diagonals in _DIAGONALS.values():
-        for diagonal in diagonals:
-            if diagonal in chosen_types:
-                # Both diagonals in this list use the same two axes.
-                used_types.extend(diagonals)
+    # Each group holds line types that use the same axes. Once one of them
+    # is chosen, the whole group is blocked.
+    groups = []
+    if ruleset.diagonals_use_different_axes:
+        for diagonals in _DIAGONALS.values():
+            groups.append(diagonals)
+    if ruleset.orthogonals_use_different_axes:
+        for axis in (X_AXIS, Y_AXIS, Z_AXIS):
+            groups.append([_HALF_ORTHOGONALS[axis], _ORTHOGONALS[axis]])
 
-    preferred_types = []
-    for task_type in available_types:
-        if task_type not in used_types:
-            preferred_types.append(task_type)
-
-    if not preferred_types:
-        return available_types
-    return preferred_types
+    blocked_types = list(chosen_types)
+    for group in groups:
+        for task_type in group:
+            if task_type in chosen_types:
+                blocked_types.extend(group)
+    return blocked_types
 
 
 def _find_matching_types(plane: Plane,
