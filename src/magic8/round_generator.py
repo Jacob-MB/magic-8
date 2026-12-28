@@ -89,7 +89,8 @@ def generate_round(ruleset: Ruleset = STANDARD_RULESET,
             each time.
 
     Raises:
-        ValueError: If every cell is in used_starters.
+        ValueError: If every cell is in used_starters, or the ruleset asks
+            for fewer than one task or more than the eight defined here.
     """
     if rng is None:
         rng = random.Random()
@@ -98,8 +99,15 @@ def generate_round(ruleset: Ruleset = STANDARD_RULESET,
     orientation = rng.randrange(ORIENTATION_COUNT)
     starter = _choose_starter(used_starters, rng)
 
+    task_types = _choose_task_types(plane, starter, rng)
+    task_count = ruleset.tasks_per_round
+    if task_count < 1 or task_count > len(task_types):
+        raise ValueError(f"A round can have 1 to {len(task_types)} tasks, "
+                         f"but the ruleset asks for {task_count}")
+
+    # A shorter round keeps the first tasks, which are the easiest.
     tasks = []
-    for task_type in _choose_task_types(plane, starter, rng):
+    for task_type in task_types[:task_count]:
         # Until the player can choose how many extra numbers to add, use the
         # fewest the ruleset allows (0 for the complement).
         extra_count = ruleset.allowed_extra_counts(task_type).start
@@ -126,7 +134,7 @@ def _choose_starter(used_starters: Collection[Coord],
 
 def _choose_task_types(plane: Plane, starter: Coord,
                        rng: random.Random) -> list[TaskType]:
-    """Choose the line type of each of the eight tasks, in order."""
+    """Choose the line type of all eight possible tasks, in order."""
     # Tasks 5 and 6 each use a different axis of the plane, so put the two
     # axes in a random order and give one to each task.
     first_axis, second_axis = rng.sample(plane.axes, 2)
