@@ -5,8 +5,8 @@ continuous plane, the cube's orientation, the starter, and the line type of
 each task. How these are chosen is this module's secret. The rest of the
 game only calls generate_round and reads the RoundSetup it returns.
 
-The ruleset decides how many tasks there are and what kind of line each one
-asks for. This module chooses the exact line type for each task.
+The ruleset decides how many tasks there are and what kinds of line each one
+allows. This module chooses the exact line type for each task.
 """
 
 import random
@@ -94,28 +94,43 @@ def generate_round(ruleset: Ruleset = STANDARD_RULESET,
 
     Raises:
         ValueError: If every cell is in used_starters, the ruleset has no
-            tasks, or a task has no matching line left to use.
+            tasks, or no starter was found with a line for every task.
     """
+    if ruleset.tasks_per_round == 0:
+        raise ValueError("The ruleset must have at least one task")
     if rng is None:
         rng = random.Random()
 
     plane = rng.choice(list(Plane))
     orientation = rng.randrange(ORIENTATION_COUNT)
-    starter = _choose_starter(used_starters, rng)
 
+    # Not every cell has a continuous diagonal or triagonal, so a ruleset
+    # that asks for one may need to try several starters. Every cell works
+    # for the standard ruleset.
+    for starter in _shuffle_available_starters(used_starters, rng):
+        task_types = _choose_task_types(ruleset, plane, starter, rng)
+        if task_types is not None:
+            tasks = _make_tasks(ruleset, task_types)
+            return RoundSetup(plane, orientation, starter, tasks)
+
+    raise ValueError("No available starter has a line for every task")
+
+
+def _make_tasks(ruleset: Ruleset,
+                task_types: list[TaskType]) -> list[TaskConfig]:
+    """Create the round's tasks from their line types."""
     tasks = []
-    for task_type in _choose_task_types(ruleset, plane, starter, rng):
+    for task_type in task_types:
         # Until the player can choose how many extra numbers to add, use the
         # fewest the ruleset allows (0 for the complement).
         extra_count = ruleset.allowed_extra_counts(task_type).start
         tasks.append(TaskConfig(task_type, extra_count))
+    return tasks
 
-    return RoundSetup(plane, orientation, starter, tasks)
 
-
-def _choose_starter(used_starters: Collection[Coord],
-                    rng: random.Random) -> Coord:
-    """Choose any cell in the cube that has not been used."""
+def _shuffle_available_starters(used_starters: Collection[Coord],
+                                rng: random.Random) -> list[Coord]:
+    """Return every cell that has not been used, in a random order."""
     available_cells = []
     for x in range(CUBE_SIZE):
         for y in range(CUBE_SIZE):
@@ -126,74 +141,125 @@ def _choose_starter(used_starters: Collection[Coord],
 
     if not available_cells:
         raise ValueError("Every cell has already been used as a starter")
-    return rng.choice(available_cells)
+    rng.shuffle(available_cells)
+    return available_cells
 
 
 def _choose_task_types(ruleset: Ruleset, plane: Plane, starter: Coord,
-                       rng: random.Random) -> list[TaskType]:
-    """Choose a line type for each task in the ruleset's sequence."""
-    if ruleset.tasks_per_round == 0:
-        raise ValueError("The ruleset must have at least one task")
+                       rng: random.Random) -> list[TaskType] | None:
+    """Choose a line type for each task in the ruleset's sequence.
 
-    matching_types = _find_matching_types(plane, starter, rng)
+    Returns None if a task has no matching line left to use.
+    """
+    matching_types = _find_matching_types(plane, starter)
 
     chosen_types = []
-    for kind in ruleset.task_sequence:
+    for allowed_kinds in ruleset.task_sequence:
         # Two tasks in a round cannot use the same line, so leave out the
         # line types that earlier tasks already use.
         available_types = []
-        for task_type in matching_types[kind]:
-            if task_type not in chosen_types:
-                available_types.append(task_type)
+        for kind in allowed_kinds:
+            for task_type in matching_types[kind]:
+                if task_type not in chosen_types:
+                    available_types.append(task_type)
 
         if not available_types:
-            raise ValueError(f"No unused line is left for task "
-                             f"{len(chosen_types) + 1} ({kind.name})")
-        chosen_types.append(rng.choice(available_types))
+            return None
+
+        preferred_types = _prefer_unused_axes(available_types, chosen_types)
+        chosen_types.append(rng.choice(preferred_types))
     return chosen_types
 
 
-def _find_matching_types(plane: Plane, starter: Coord,
-                         rng: random.Random) -> dict[TaskKind, list[TaskType]]:
+def _prefer_unused_axes(available_types: list[TaskType],
+                        chosen_types: list[TaskType]) -> list[TaskType]:
+    """Leave out diagonals on the same two axes as an earlier diagonal.
+
+    This is what makes task 6 of the standard ruleset use the plane axis
+    that task 5 did not. If it would leave nothing to choose from, all the
+    available types are returned instead.
+    """
+    used_types = []
+    for diagonals in _DIAGONALS.values():
+        for diagonal in diagonals:
+            if diagonal in chosen_types:
+                # Both diagonals in this list use the same two axes.
+                used_types.extend(diagonals)
+
+    preferred_types = []
+    for task_type in available_types:
+        if task_type not in used_types:
+            preferred_types.append(task_type)
+
+    if not preferred_types:
+        return available_types
+    return preferred_types
+
+
+def _find_matching_types(plane: Plane,
+                         starter: Coord) -> dict[TaskKind, list[TaskType]]:
     """Find every line type that matches each kind of task in this round."""
     axis_a, axis_b = plane.axes
     off_plane_axis = plane.off_plane_axis
 
-    # Put the plane's axes in a random order, so either one can be first.
-    first_axis, second_axis = rng.sample(plane.axes, 2)
+    diagonals_in_plane = _DIAGONALS[plane]
+
+    # The diagonals of the other two planes all use the off-plane axis.
+    diagonals_out_of_plane = []
+    for other_plane in Plane:
+        if other_plane is not plane:
+            diagonals_out_of_plane.extend(_DIAGONALS[other_plane])
 
     return {
         TaskKind.COMPLEMENT: [TaskType.COMPLEMENT],
         TaskKind.HALF_ORTHOGONAL_IN_PLANE: [_HALF_ORTHOGONALS[axis_a],
                                             _HALF_ORTHOGONALS[axis_b]],
-        TaskKind.ORTHOGONAL_OFF_PLANE: [_ORTHOGONALS[off_plane_axis]],
-        TaskKind.DIAGONAL_IN_PLANE: _DIAGONALS[plane],
-        TaskKind.DIAGONAL_FIRST_PLANE_AXIS:
-            _find_diagonals(first_axis, off_plane_axis),
-        TaskKind.DIAGONAL_SECOND_PLANE_AXIS:
-            _find_diagonals(second_axis, off_plane_axis),
-        TaskKind.TRIAGONAL: _TRIAGONALS,
-        TaskKind.SPLIT_TRIAGONAL: _find_split_triagonals(starter),
+        TaskKind.HALF_ORTHOGONAL_OUT_OF_PLANE:
+            [_HALF_ORTHOGONALS[off_plane_axis]],
+        TaskKind.ORTHOGONAL_IN_PLANE: [_ORTHOGONALS[axis_a],
+                                       _ORTHOGONALS[axis_b]],
+        TaskKind.ORTHOGONAL_OUT_OF_PLANE: [_ORTHOGONALS[off_plane_axis]],
+        TaskKind.CONTINUOUS_DIAGONAL_IN_PLANE:
+            _find_continuous_types(diagonals_in_plane, starter),
+        TaskKind.SPLIT_DIAGONAL_IN_PLANE:
+            _find_split_types(diagonals_in_plane, starter),
+        TaskKind.CONTINUOUS_DIAGONAL_OUT_OF_PLANE:
+            _find_continuous_types(diagonals_out_of_plane, starter),
+        TaskKind.SPLIT_DIAGONAL_OUT_OF_PLANE:
+            _find_split_types(diagonals_out_of_plane, starter),
+        TaskKind.CONTINUOUS_TRIAGONAL:
+            _find_continuous_types(_TRIAGONALS, starter),
+        TaskKind.SPLIT_TRIAGONAL: _find_split_types(_TRIAGONALS, starter),
     }
 
 
-def _find_diagonals(axis_a: int, axis_b: int) -> list[TaskType]:
-    """Return the two diagonals that use both of the given axes."""
-    # Plane lists its axes in increasing order, so sort them to match.
-    axes = (min(axis_a, axis_b), max(axis_a, axis_b))
-    return _DIAGONALS[Plane(axes)]
+def _find_continuous_types(task_types: list[TaskType],
+                           starter: Coord) -> list[TaskType]:
+    """Return the given line types that stay inside the cube.
 
-
-def _find_split_triagonals(starter: Coord) -> list[TaskType]:
-    """Return the triagonals through the starter that wrap around the cube.
-
-    There are always at least three, because at most one of the four
-    triagonals through a cell is continuous.
+    Most starters are not on a continuous diagonal or triagonal, so this is
+    often empty.
     """
     solver = TaskSolver(starter)
 
-    split_triagonals = []
-    for task_type in _TRIAGONALS:
+    continuous_types = []
+    for task_type in task_types:
+        if solver.is_continuous(task_type):
+            continuous_types.append(task_type)
+    return continuous_types
+
+
+def _find_split_types(task_types: list[TaskType],
+                      starter: Coord) -> list[TaskType]:
+    """Return the given line types that wrap around the cube.
+
+    At most one of the two diagonals on the same axes is continuous, and at
+    most one of the four triagonals, so there is always a split one.
+    """
+    solver = TaskSolver(starter)
+
+    split_types = []
+    for task_type in task_types:
         if not solver.is_continuous(task_type):
-            split_triagonals.append(task_type)
-    return split_triagonals
+            split_types.append(task_type)
+    return split_types

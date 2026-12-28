@@ -8,9 +8,9 @@ Each Round is given a Ruleset, so different rounds (for example, future
 game modes) can follow different rules. STANDARD_RULESET holds the rules
 of the main game.
 
-A ruleset describes each task with a TaskKind (e.g. any triagonal). When a
-round is generated, round_generator.py chooses a TaskType, which is one
-exact line type, to match each kind.
+A ruleset describes each task with one or more TaskKinds (e.g. a split
+triagonal). When a round is generated, round_generator.py chooses a
+TaskType, which is one exact line type, that matches one of those kinds.
 
 The task kinds, line types and cube size are the same for every ruleset and
 are kept as module-level definitions.
@@ -76,34 +76,32 @@ HALF_LINE_TYPES = (
 class TaskKind(Enum):
     """The kinds of line a ruleset can ask for in a task.
 
-    "The plane" is the round's continuous plane, and "the off-plane axis" is
-    the axis not in it. Unless a kind says split, its line may be continuous
-    or split.
+    "The plane" is the round's continuous plane. A line is in the plane if
+    it only moves along the plane's two axes, and out of the plane if it
+    moves along the third axis.
+
+    A continuous line stays inside the cube, and a split line wraps around
+    it. Each diagonal and triagonal kind is one or the other. The other
+    kinds never wrap, so they have only one version.
     """
 
-    # The starter's complement.
     COMPLEMENT = 1
 
-    # Half-orthogonal on either axis of the plane.
     HALF_ORTHOGONAL_IN_PLANE = 2
+    HALF_ORTHOGONAL_OUT_OF_PLANE = 3
 
-    # Orthogonal on the off-plane axis.
-    ORTHOGONAL_OFF_PLANE = 3
+    ORTHOGONAL_IN_PLANE = 4
+    ORTHOGONAL_OUT_OF_PLANE = 5
 
-    # Diagonal using both axes of the plane.
-    DIAGONAL_IN_PLANE = 4
+    # An out-of-plane diagonal uses the third axis and one axis of the plane.
+    CONTINUOUS_DIAGONAL_IN_PLANE = 6
+    SPLIT_DIAGONAL_IN_PLANE = 7
+    CONTINUOUS_DIAGONAL_OUT_OF_PLANE = 8
+    SPLIT_DIAGONAL_OUT_OF_PLANE = 9
 
-    # Diagonals using one axis of the plane and the off-plane axis. Which
-    # plane axis is first is random in each round, and the second is always
-    # the other one.
-    DIAGONAL_FIRST_PLANE_AXIS = 5
-    DIAGONAL_SECOND_PLANE_AXIS = 6
-
-    # Any triagonal.
-    TRIAGONAL = 7
-
-    # A triagonal that wraps around the cube.
-    SPLIT_TRIAGONAL = 8
+    # A triagonal uses all three axes, so it is never in the plane.
+    CONTINUOUS_TRIAGONAL = 10
+    SPLIT_TRIAGONAL = 11
 
 
 @dataclass(frozen=True)
@@ -113,9 +111,10 @@ class Ruleset:
     Attributes:
         number_base: The base numbers are shown to and entered by the
             player in.
-        task_sequence: The kind of line each task asks for, in order. Tasks
-            in the same round never use the same line, even if they are the
-            same kind.
+        task_sequence: The kinds of line each task allows, in order. A task
+            that allows several kinds uses one line, which can be any of
+            those kinds. Tasks in the same round never use the same line,
+            even if they allow the same kinds.
         complement_sum: What a cell and its complement add up to.
         half_line_sum: What the cells of a half-line add up to.
         full_line_sum: What the cells of a full line add up to.
@@ -126,7 +125,7 @@ class Ruleset:
     """
 
     number_base: int
-    task_sequence: tuple[TaskKind, ...]
+    task_sequence: tuple[tuple[TaskKind, ...], ...]
     complement_sum: int
     half_line_sum: int
     full_line_sum: int
@@ -175,14 +174,26 @@ class Ruleset:
 STANDARD_RULESET = Ruleset(
     number_base=8,                  # Octal
     task_sequence=(
-        TaskKind.COMPLEMENT,
-        TaskKind.HALF_ORTHOGONAL_IN_PLANE,
-        TaskKind.ORTHOGONAL_OFF_PLANE,
-        TaskKind.DIAGONAL_IN_PLANE,
-        TaskKind.DIAGONAL_FIRST_PLANE_AXIS,
-        TaskKind.DIAGONAL_SECOND_PLANE_AXIS,
-        TaskKind.TRIAGONAL,
-        TaskKind.SPLIT_TRIAGONAL,
+        # Task 1
+        (TaskKind.COMPLEMENT,),
+        # Task 2
+        (TaskKind.HALF_ORTHOGONAL_IN_PLANE,),
+        # Task 3
+        (TaskKind.ORTHOGONAL_OUT_OF_PLANE,),
+        # Task 4
+        (TaskKind.CONTINUOUS_DIAGONAL_IN_PLANE,
+         TaskKind.SPLIT_DIAGONAL_IN_PLANE),
+        # Task 5
+        (TaskKind.CONTINUOUS_DIAGONAL_OUT_OF_PLANE,
+         TaskKind.SPLIT_DIAGONAL_OUT_OF_PLANE),
+        # Task 6
+        (TaskKind.CONTINUOUS_DIAGONAL_OUT_OF_PLANE,
+         TaskKind.SPLIT_DIAGONAL_OUT_OF_PLANE),
+        # Task 7
+        (TaskKind.CONTINUOUS_TRIAGONAL,
+         TaskKind.SPLIT_TRIAGONAL),
+        # Task 8
+        (TaskKind.SPLIT_TRIAGONAL,),
     ),
     complement_sum=0o1001,          # 513 in decimal
     half_line_sum=0o2002,           # 1026 in decimal
