@@ -20,8 +20,8 @@ A task goes through these phases:
 from enum import Enum
 
 from magic8.cube import Cube
-from magic8.fixed_round import CONTINUOUS_PLANE, STARTER, TASKS, TaskConfig
 from magic8.lines import Coord, Plane, TaskSolver
+from magic8.round_generator import RoundSetup, TaskConfig
 from magic8.ruleset import STANDARD_RULESET, Ruleset, TaskType
 
 
@@ -47,18 +47,14 @@ class SelectResult(Enum):
 class Round:
     """One round of tasks around a single starter cell."""
 
-    def __init__(self, cube: Cube, starter: Coord = STARTER,
-                 continuous_plane: Plane = CONTINUOUS_PLANE,
-                 tasks: list[TaskConfig] = TASKS,
+    def __init__(self, cube: Cube, setup: RoundSetup,
                  ruleset: Ruleset = STANDARD_RULESET, verify: bool = True):
         """Create a round.
 
         Args:
             cube: The magic cube's numbers.
-            starter: The cell whose number is shown from the start.
-            continuous_plane: The round's continuous plane. The tasks must
-                be chosen to match it.
-            tasks: The round's tasks, in order.
+            setup: The round's continuous plane, starter and tasks. Its
+                orientation is not used yet (see RoundSetup).
             ruleset: The rules this round follows.
             verify: Check each task's line sums before it starts
                 (FR_VerifyTask). Turn off only when testing with a cube that
@@ -70,12 +66,12 @@ class Round:
                 the starter is not a cell in the cube.
         """
         self._ruleset = ruleset
-        self._check_tasks(tasks)
+        self._check_tasks(setup.tasks)
 
         self._cube = cube
-        self._solver = TaskSolver(starter)
-        self._continuous_plane = continuous_plane
-        self._tasks = tasks
+        self._solver = TaskSolver(setup.starter)
+        self._continuous_plane = setup.continuous_plane
+        self._tasks = setup.tasks
         self._verify = verify
 
         self._phase = Phase.READY

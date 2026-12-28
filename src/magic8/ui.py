@@ -30,6 +30,7 @@ from magic8.game_round import Phase, Round, SelectResult
 from magic8.lines import Coord
 from magic8.number_base import DIGITS, parse_answer, to_display
 from magic8.renderer import RenderedFrame, Renderer, View
+from magic8.round_generator import generate_round
 from magic8.ruleset import CUBE_SIZE, HALF_LINE_TYPES, TaskType
 
 WINDOW_WIDTH = 1000
@@ -639,9 +640,9 @@ class GameUI:
 
 
 async def main() -> None:
-    """Play the fixed round."""
+    """Play one randomly generated round."""
     pygame.init()
-    game_round = Round(Cube(CUBE_VALUES))
+    game_round = Round(Cube(CUBE_VALUES), generate_round())
     await GameUI(game_round).run()
     pygame.quit()
 
