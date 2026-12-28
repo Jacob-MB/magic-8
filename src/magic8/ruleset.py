@@ -2,14 +2,18 @@
 
 This module holds the rules from Dr. Rapoport's game. A Ruleset object
 holds the rules that a round follows: the number base the player works in,
-the number of tasks, the magic sums each kind of line adds up to, and how
-many extra numbers a task may add.
+the tasks and their order, the magic sums each kind of line adds up to, and
+how many extra numbers a task may add.
 Each Round is given a Ruleset, so different rounds (for example, future
 game modes) can follow different rules. STANDARD_RULESET holds the rules
 of the main game.
 
-The line types (TaskType) and the cube size are the same for every ruleset
-and are kept as module-level definitions.
+A ruleset describes each task with a TaskKind (e.g. any triagonal). When a
+round is generated, round_generator.py chooses a TaskType, which is one
+exact line type, to match each kind.
+
+The task kinds, line types and cube size are the same for every ruleset and
+are kept as module-level definitions.
 
 All values are plain integers. The ruleset decides which number base the
 player sees; number_base.py does the conversion to and from that base.
@@ -69,6 +73,39 @@ HALF_LINE_TYPES = (
 )
 
 
+class TaskKind(Enum):
+    """The kinds of line a ruleset can ask for in a task.
+
+    "The plane" is the round's continuous plane, and "the off-plane axis" is
+    the axis not in it. Unless a kind says split, its line may be continuous
+    or split.
+    """
+
+    # The starter's complement.
+    COMPLEMENT = 1
+
+    # Half-orthogonal on either axis of the plane.
+    HALF_ORTHOGONAL_IN_PLANE = 2
+
+    # Orthogonal on the off-plane axis.
+    ORTHOGONAL_OFF_PLANE = 3
+
+    # Diagonal using both axes of the plane.
+    DIAGONAL_IN_PLANE = 4
+
+    # Diagonals using one axis of the plane and the off-plane axis. Which
+    # plane axis is first is random in each round, and the second is always
+    # the other one.
+    DIAGONAL_FIRST_PLANE_AXIS = 5
+    DIAGONAL_SECOND_PLANE_AXIS = 6
+
+    # Any triagonal.
+    TRIAGONAL = 7
+
+    # A triagonal that wraps around the cube.
+    SPLIT_TRIAGONAL = 8
+
+
 @dataclass(frozen=True)
 class Ruleset:
     """The rules a round follows. A ruleset cannot be changed once created.
@@ -76,7 +113,9 @@ class Ruleset:
     Attributes:
         number_base: The base numbers are shown to and entered by the
             player in.
-        tasks_per_round: Number of tasks in a round.
+        task_sequence: The kind of line each task asks for, in order. Tasks
+            in the same round never use the same line, even if they are the
+            same kind.
         complement_sum: What a cell and its complement add up to.
         half_line_sum: What the cells of a half-line add up to.
         full_line_sum: What the cells of a full line add up to.
@@ -87,12 +126,17 @@ class Ruleset:
     """
 
     number_base: int
-    tasks_per_round: int
+    task_sequence: tuple[TaskKind, ...]
     complement_sum: int
     half_line_sum: int
     full_line_sum: int
     half_line_extra_counts: range
     full_line_extra_counts: range
+
+    @property
+    def tasks_per_round(self) -> int:
+        """The number of tasks in a round."""
+        return len(self.task_sequence)
 
     def line_sum(self, task_type: TaskType) -> int:
         """Return the magic sum that the starter and a task's cells add up to.
@@ -130,7 +174,16 @@ class Ruleset:
 # the line's numbers for the player to find through the subtraction.
 STANDARD_RULESET = Ruleset(
     number_base=8,                  # Octal
-    tasks_per_round=8,
+    task_sequence=(
+        TaskKind.COMPLEMENT,
+        TaskKind.HALF_ORTHOGONAL_IN_PLANE,
+        TaskKind.ORTHOGONAL_OFF_PLANE,
+        TaskKind.DIAGONAL_IN_PLANE,
+        TaskKind.DIAGONAL_FIRST_PLANE_AXIS,
+        TaskKind.DIAGONAL_SECOND_PLANE_AXIS,
+        TaskKind.TRIAGONAL,
+        TaskKind.SPLIT_TRIAGONAL,
+    ),
     complement_sum=0o1001,          # 513 in decimal
     half_line_sum=0o2002,           # 1026 in decimal
     full_line_sum=0o4004,           # 2052 in decimal
